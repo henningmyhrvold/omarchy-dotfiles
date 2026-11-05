@@ -25,4 +25,5 @@ bash "$SCRIPT_DIR/omarchy-mods-cleanup.sh"
 bash "$SCRIPT_DIR/omarchy-mods-branding.sh"
 bash "$SCRIPT_DIR/omarchy-mods-bar-logo.sh"
 bash "$SCRIPT_DIR/omarchy-mods-hyprland-global.sh"
+bash "$SCRIPT_DIR/omarchy-mods-installs.sh"
 echo 'Setup complete.'
