@@ -4,7 +4,7 @@
 theme = Rose Pine Moon
 
 background = 000000
-background-opacity = 0.85
+background-opacity = 0.95
 background-blur = false
 confirm-close-surface=false
 
