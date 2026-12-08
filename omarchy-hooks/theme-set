@@ -26,12 +26,25 @@ def apply():
     if old.count(begin) != old.count(end) or old.count(begin) > 1:
         raise ValueError("Malformed Ghostty user-overrides block")
     base = re.sub(re.escape(begin) + r".*?" + re.escape(end) + r"\n?", "", old, flags=re.S)
+
+    # Ghostty is GTK, and GTK only asks Hyprland to blur behind a see-through
+    # window under a CSS backdrop-filter (Ghostty's own background-blur speaks
+    # only KDE's protocol). Omarchy adds this CSS only in Glassy windows mode,
+    # which makes every window 75% opaque, so ask for the blur here instead.
+    # The look comes from decoration.blur in ~/.config/hypr/looknfeel.lua.
+    blur_css = config.parent / "blur.css"
+    blur_css_text = "window {\n  backdrop-filter: blur(20px);\n}\n"
+    if not blur_css.exists() or blur_css.read_text() != blur_css_text:
+        blur_css.parent.mkdir(parents=True, exist_ok=True)
+        blur_css.write_text(blur_css_text)
+
     preferences = [
         "window-decoration = none",
         "window-padding-x = 18",
         "window-padding-y = 14",
-        "background-opacity = 0.95",
+        "background-opacity = 0.90",
         "font-size = 11",
+        f"gtk-custom-css = {blur_css}",
     ]
     # A fresh stock install has bash; don't make Ghostty launch a missing shell.
     if shutil.which("zsh"):

@@ -13,6 +13,8 @@ export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
 python "$SCRIPT_DIR/config-edit.py" link "$HOME/.config/omarchy/themes/spectra" "$THEME_DIR"
 bash "$SCRIPT_DIR/omarchy-mods-hyprland-global.sh"
 python "$SCRIPT_DIR/config-edit.py" block "$HOME/.config/hypr/looknfeel.lua" "$DOTFILES_DIR/hypr/looknfeel.lua" --marker omarchy-dotfiles-glass
+# Appended to the end of hyprland.lua so it loads after Omarchy's toggles.
+python "$SCRIPT_DIR/config-edit.py" block "$HOME/.config/hypr/hyprland.lua" "$DOTFILES_DIR/hypr/blur.lua" --marker omarchy-dotfiles-blur
 hyprctl reload
 errors=$(hyprctl configerrors)
 [[ -z ${errors//[[:space:]]/} ]] || { echo "$errors" >&2; exit 1; }

@@ -4,7 +4,7 @@ hl.config({
   decoration = {
     rounding = 0,
     shadow = { enabled = true, range = 18, render_power = 3, color = "rgba(00000035)" },
-    blur = { enabled = true, size = 6, passes = 3, new_optimizations = true, ignore_opacity = true },
+    -- Blur strength lives in hypr/blur.lua: it must load after Omarchy's toggles.
   },
 })
 
