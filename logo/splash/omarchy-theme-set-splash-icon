@@ -1,0 +1,184 @@
+#!/usr/bin/python3 -I
+
+# omarchy:summary=Render the themed shutdown icon PNG (Arch logo)
+# omarchy:args=<accent> <output>
+# omarchy:hidden=true
+
+# Drop-in replacement for Omarchy's omarchy-theme-set-splash-icon, which renders
+# the 180x180 shutdown icon (/var/lib/omarchy/login/shutdown.png) that Plymouth
+# and the shell's ShutdownCover.qml show on shutdown and reboot. Same arguments
+# and output size, but it draws the Arch Linux mark (as logo/splash/Logo.qml
+# does on the boot splash) instead of the Omarchy wordmark, in the same five
+# accent bands on black. Installed by scripts/omarchy-mods-branding.sh.
+
+import colorsys
+import re
+import struct
+import sys
+import zlib
+
+SIZE = 180
+SUBSAMPLES = 4  # vertical anti-aliasing; horizontal coverage is exact
+
+# /usr/share/pixmaps/archlinux-logo.svg (filesystem package); the mark spans
+# 12..244 of its 256-unit viewBox on both axes.
+MARK_ORIGIN = 12.08
+MARK_SIZE = 231.84
+MARK_PATH = (
+    "m127.98 12.07c-10.316 25.309-16.543 41.855-28.031 66.41 7.043 7.4609 15.691 16.156 29.734 25.977"
+    "-15.098-6.207-25.395-12.445-33.094-18.918-14.703 30.68-37.742 74.391-84.492 158.39 36.746-21.219"
+    " 65.23-34.293 91.773-39.289-1.1406-4.8945-1.7852-10.195-1.7422-15.734l0.042969-1.1719"
+    "c0.58203-23.551 12.828-41.645 27.336-40.418 14.508 1.2266 25.781 21.316 25.199 44.867"
+    "-0.10938 4.4219-0.60938 8.6914-1.4805 12.641 26.258 5.1328 54.438 18.18 90.684 39.105"
+    "-7.1484-13.156-13.527-25.016-19.621-36.316-9.5938-7.4336-19.605-17.117-40.023-27.594"
+    " 14.035 3.6406 24.082 7.8516 31.914 12.555-61.941-115.32-66.957-130.66-88.199-180.5z"
+)
+
+# Band boundaries over 19 rows of the icon's height, as in logo/splash/Logo.qml.
+BANDS = ((0, 5), (5, 7), (7, 11), (11, 14), (14, 19))
+
+
+def shade_bands(accent_hex: str) -> list[tuple[float, float, float]]:
+  r = int(accent_hex[0:2], 16) / 255.0
+  g = int(accent_hex[2:4], 16) / 255.0
+  b = int(accent_hex[4:6], 16) / 255.0
+  h, l, s = colorsys.rgb_to_hls(r, g, b)
+
+  # Same curve as Omarchy's icon and the boot logo, so very dark or very light
+  # accents keep all five steps legible against black.
+  mid = max(0.45, min(0.72, l))
+  lightnesses = (
+      min(0.92, mid + (1.0 - mid) * 0.62),
+      min(0.84, mid + (1.0 - mid) * 0.30),
+      mid,
+      max(0.28, mid * 0.66),
+      max(0.18, mid * 0.38),
+  )
+  saturations = (s, s, s, s * 0.65, s * 0.50)
+  return [colorsys.hls_to_rgb(h, li, si) for li, si in zip(lightnesses, saturations)]
+
+
+def mark_polygon() -> list[tuple[float, float]]:
+  """Flattens MARK_PATH (relative m, l, c and z only) into icon pixel space."""
+  tokens = re.findall(r"[mlcz]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?", MARK_PATH)
+  scale = SIZE / MARK_SIZE
+  to_px = lambda x, y: ((x - MARK_ORIGIN) * scale, (y - MARK_ORIGIN) * scale)
+
+  points = []
+  x = y = 0.0
+  cmd = None
+  i = 0
+  while i < len(tokens):
+    if tokens[i] in "mlcz":
+      cmd = tokens[i]
+      i += 1
+      if cmd == "z":
+        continue
+    if cmd == "m":
+      x, y = x + float(tokens[i]), y + float(tokens[i + 1])
+      points.append(to_px(x, y))
+      cmd = "l"  # further pairs after m are lineto
+      i += 2
+    elif cmd == "l":
+      x, y = x + float(tokens[i]), y + float(tokens[i + 1])
+      points.append(to_px(x, y))
+      i += 2
+    elif cmd == "c":
+      d = [float(t) for t in tokens[i:i + 6]]
+      p0 = (x, y)
+      p1 = (x + d[0], y + d[1])
+      p2 = (x + d[2], y + d[3])
+      p3 = (x + d[4], y + d[5])
+      for step in range(1, 17):
+        t = step / 16
+        u = 1 - t
+        bx = u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0]
+        by = u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]
+        points.append(to_px(bx, by))
+      x, y = p3
+      i += 6
+    else:
+      raise ValueError(f"unexpected path token {tokens[i]!r}")
+  return points
+
+
+def render_png(accent_hex: str) -> bytes:
+  bands = shade_bands(accent_hex)
+  polygon = mark_polygon()
+  edges = list(zip(polygon, polygon[1:] + polygon[:1]))
+
+  pixels = [[0.0, 0.0, 0.0] for _ in range(SIZE * SIZE)]
+  weight = 1.0 / SUBSAMPLES
+  for py in range(SIZE):
+    row = pixels[py * SIZE:(py + 1) * SIZE]
+    for sub in range(SUBSAMPLES):
+      sy = py + (sub + 0.5) / SUBSAMPLES
+      band = next(k for k, (a, b) in enumerate(BANDS) if sy < SIZE * b / 19 or k == len(BANDS) - 1)
+      color = bands[band]
+
+      xs = []
+      for (x0, y0), (x1, y1) in edges:
+        if (y0 <= sy) != (y1 <= sy):
+          xs.append(x0 + (sy - y0) * (x1 - x0) / (y1 - y0))
+      xs.sort()
+
+      # Even-odd spans, with exact fractional coverage at their ends.
+      for start, end in zip(xs[0::2], xs[1::2]):
+        start, end = max(0.0, start), min(float(SIZE), end)
+        px = int(start)
+        while px < end and px < SIZE:
+          cover = (min(end, px + 1) - max(start, px)) * weight
+          if cover > 0:
+            p = row[px]
+            p[0] += color[0] * cover
+            p[1] += color[1] * cover
+            p[2] += color[2] * cover
+          px += 1
+
+  rows = []
+  for py in range(SIZE):
+    line = bytearray(b"\x00")
+    for p in pixels[py * SIZE:(py + 1) * SIZE]:
+      line += bytes(min(255, round(c * 255)) for c in p)
+    rows.append(bytes(line))
+
+  ihdr = struct.pack(">IIBBBBB", SIZE, SIZE, 8, 2, 0, 0, 0)
+  return (
+      b"\x89PNG\r\n\x1a\n"
+      + png_chunk(b"IHDR", ihdr)
+      + png_chunk(b"IDAT", zlib.compress(b"".join(rows), 9))
+      + png_chunk(b"IEND", b"")
+  )
+
+
+def png_chunk(tag: bytes, data: bytes) -> bytes:
+  return (
+      struct.pack(">I", len(data))
+      + tag
+      + data
+      + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+  )
+
+
+def main() -> int:
+  if len(sys.argv) != 3:
+    print("Usage: omarchy-theme-set-splash-icon <accent> <output>", file=sys.stderr)
+    return 1
+
+  accent_hex = sys.argv[1].lstrip("#").lower()
+  output_path = sys.argv[2]
+
+  if not re.fullmatch(r"[0-9a-f]{6}", accent_hex):
+    print(
+        f"omarchy-theme-set-splash-icon: expected six hex digits, got '{sys.argv[1]}'",
+        file=sys.stderr,
+    )
+    return 1
+
+  with open(output_path, "wb") as fh:
+    fh.write(render_png(accent_hex))
+  return 0
+
+
+if __name__ == "__main__":
+  raise SystemExit(main())
