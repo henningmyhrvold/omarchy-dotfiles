@@ -17,4 +17,23 @@ omarchy install editor vscode
 #Install signal
 omarchy install service signal
 
+#Install claude desktop
+omarchy install ai claude
 
+#Install chatgpt desktop
+omarchy install ai chatgpt
+
+#Install herdr
+omarchy install ai herdr
+
+#Install hermes
+omarchy install ai hermes
+
+#Install codex
+omarchy install ai cli codex
+
+#Install opencode
+omarchy install ai cli opencode
+
+#Install oh-my-pi
+omarchy install ai cli omp
