@@ -14,9 +14,6 @@ set -euo pipefail
 #    the boot images. Package-owned: an omarchy-settings update reverts it;
 #    re-run this script afterwards.
 #
-#    Older Omarchy 4 releases that still boot with Plymouth get the PNG in
-#    /usr/share/plymouth/themes/omarchy/logo.png instead.
-#
 # 3. SHUTDOWN / REBOOT SCREEN
 #    Plymouth and the shell's fade-out cover (ShutdownCover.qml) both show
 #    /var/lib/omarchy/login/shutdown.png, a 180x180 icon that
@@ -29,18 +26,15 @@ set -euo pipefail
 #   logo/arch.txt          ASCII art for the screensaver
 #   logo/splash/Logo.qml   Arch mark for the omarchy-splash boot screen
 #   logo/splash/omarchy-theme-set-splash-icon   shutdown icon renderer
-#   logo/arch.png          PNG for the legacy Plymouth theme
 
 SCRIPT_DIR=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 LOGO_DIR=$(realpath "$SCRIPT_DIR/../logo")
 ASCII_SOURCE="$LOGO_DIR/arch.txt"
 SPLASH_SOURCE="$LOGO_DIR/splash/Logo.qml"
-PNG_SOURCE="$LOGO_DIR/arch.png"
 ICON_SOURCE="$LOGO_DIR/splash/omarchy-theme-set-splash-icon"
 
 OMARCHY_DIR="${OMARCHY_PATH:-/usr/share/omarchy}"
 SPLASH_UI="$OMARCHY_DIR/default/splash/ui"
-PLYMOUTH_THEME_DIR="/usr/share/plymouth/themes/omarchy"
 BRANDING_DIR="$HOME/.config/omarchy/branding"
 ICON_RENDERER="/usr/bin/omarchy-theme-set-splash-icon"
 SPLASH_COLORS_WRITER="/usr/bin/omarchy-theme-set-splash-colors"
@@ -91,26 +85,8 @@ if [[ $hooks == *" omarchy-splash "* ]]; then
         sudo omarchy-update-boot-splash
         echo "  ✔ Boot images rebuilt"
     fi
-elif [[ -d "$PLYMOUTH_THEME_DIR" && -f "$PNG_SOURCE" ]]; then
-    if cmp -s "$PNG_SOURCE" "$PLYMOUTH_THEME_DIR/logo.png"; then
-        echo "  ✔ Arch logo already installed in Plymouth"
-    else
-        mkdir -p "$BACKUP_DIR"
-        [[ -f "$PLYMOUTH_THEME_DIR/logo.png" ]] &&
-            cp "$PLYMOUTH_THEME_DIR/logo.png" "$BACKUP_DIR/plymouth-logo.png.$STAMP"
-        sudo install -m 644 "$PNG_SOURCE" "$PLYMOUTH_THEME_DIR/logo.png"
-        echo "  ✔ Plymouth logo replaced; rebuilding boot images..."
-        # Same choice omarchy-update-boot-splash makes: plain mkinitcpio only
-        # when Omarchy manages no boot images (it has no presets otherwise).
-        if [[ $(omarchy-boot-backend) == none ]]; then
-            sudo mkinitcpio -P
-        else
-            sudo omarchy-boot-rebuild
-        fi
-        echo "  ✔ Boot images rebuilt"
-    fi
 else
-    echo "  ⚠  Neither the omarchy-splash hook nor the Plymouth theme was found (skipping)"
+    echo "  ⚠  The omarchy-splash hook was not found (skipping)"
 fi
 
 echo
