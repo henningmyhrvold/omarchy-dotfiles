@@ -1,39 +1,23 @@
 #!/usr/bin/env bash
+# Install development tools and apps with Omarchy's own installers.
 set -euo pipefail
-SCRIPT_DIR=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 
-#Install go
-omarchy install dev-env go
+INSTALLS=(
+    "dev-env go"
+    "dev-env rust"
+    "dev-env python"
+    "editor vscode"
+    "service signal"
+    "ai claude"         # Claude desktop
+    "ai chatgpt"        # ChatGPT desktop
+    "ai herdr"
+    "ai hermes"
+    "ai cli codex"
+    "ai cli opencode"
+    "ai cli omp"
+)
 
-#Install rust
-omarchy install dev-env rust
-
-#Install python
-omarchy install dev-env python
-
-#Install vscode
-omarchy install editor vscode
-
-#Install signal
-omarchy install service signal
-
-#Install claude desktop
-omarchy install ai claude
-
-#Install chatgpt desktop
-omarchy install ai chatgpt
-
-#Install herdr
-omarchy install ai herdr
-
-#Install hermes
-omarchy install ai hermes
-
-#Install codex
-omarchy install ai cli codex
-
-#Install opencode
-omarchy install ai cli opencode
-
-#Install oh-my-pi
-omarchy install ai cli omp
+for item in "${INSTALLS[@]}"; do
+    # Unquoted on purpose: each entry is several arguments.
+    omarchy install $item
+done

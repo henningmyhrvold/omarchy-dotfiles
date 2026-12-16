@@ -31,7 +31,7 @@ def apply():
     # window under a CSS backdrop-filter (Ghostty's own background-blur speaks
     # only KDE's protocol). Omarchy adds this CSS only in Glassy windows mode,
     # which makes every window 75% opaque, so ask for the blur here instead.
-    # The look comes from decoration.blur in ~/.config/hypr/looknfeel.lua.
+    # The look comes from hypr/blur.lua (decoration.blur in hyprland.lua).
     blur_css = config.parent / "blur.css"
     blur_css_text = "window {\n  backdrop-filter: blur(20px);\n}\n"
     if not blur_css.exists() or blur_css.read_text() != blur_css_text:
