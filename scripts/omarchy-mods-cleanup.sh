@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-SCRIPT_DIR=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 
 # Omarchy Software Removal Script
 # Removes pre-installed software you don't need, using omarchy's own commands.
@@ -49,7 +48,6 @@ echo "━━━ Switching Terminal to ghostty ━━━"
 omarchy install terminal ghostty
 command -v ghostty >/dev/null
 omarchy default terminal ghostty
-bash "$SCRIPT_DIR/../omarchy-hooks/theme-set"
 
 echo ""
 echo "━━━ Removing Webapps ━━━"
