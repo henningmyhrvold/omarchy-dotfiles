@@ -95,6 +95,9 @@ fi
 
 source $ZSH/oh-my-zsh.sh
 
+# Pass unmatched wildcards through like bash, so `scp host:dir/* .` works unquoted
+setopt no_nomatch
+
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
