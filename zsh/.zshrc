@@ -19,11 +19,6 @@ ZSH_THEME="powerlevel10k/powerlevel10k"
 
 alias v='nvim'
 
-alias pi-team='pi -e ~/.pi/agent/extensions-standalone/agent-team.ts'
-alias pi-chain='pi -e ~/.pi/agent/extensions-standalone/agent-chain.ts'
-alias pi-pipi='pi -e ~/.pi/agent/extensions-standalone/pi-pi.ts'
-alias pi-tilldone='pi -e ~/.pi/agent/extensions-standalone/tilldone.ts'
-
 # Set list of themes to pick from when loading at random
 # Setting this variable when ZSH_THEME=random will cause zsh to load
 # a theme from this variable instead of looking in $ZSH/themes/
@@ -148,6 +143,23 @@ fi
 # Use Omarchy's package location and activate the tools for zsh explicitly.
 export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
 [[ ! -r "$OMARCHY_PATH/default/bash/aliases" ]] || source "$OMARCHY_PATH/default/bash/aliases"
+# Omarchy's herdr layouts (hdl, hds, hdlm, hsl) and worktree helpers. They are
+# bash functions, so load them in ksh mode (hsl needs 0-indexed arrays). The
+# worktree helpers are named ga/gd, which would replace the git plugin's
+# `git add`/`git diff`, so they become wta (add) and wtd (delete) here.
+() {
+  local fns="$OMARCHY_PATH/default/bash/fns" saved
+  [[ -r $fns/herdr ]] && emulate ksh -c "source ${(q)fns}/herdr"
+  if [[ -r $fns/worktrees ]]; then
+    saved=$(alias -L ga gd)
+    unalias ga gd 2>/dev/null
+    emulate ksh -c "source ${(q)fns}/worktrees"
+    functions -c ga wta
+    functions -c gd wtd
+    unfunction ga gd
+    eval "$saved"
+  fi
+}
 alias ls='eza -a --group-directories-first --icons=auto'
 (( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
 

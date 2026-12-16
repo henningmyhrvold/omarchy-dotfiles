@@ -22,6 +22,19 @@ errors=$(hyprctl configerrors)
 # Keep the hook in the checkout so rerunning/pulling dotfiles updates it too.
 python "$SCRIPT_DIR/config-edit.py" link "$HOME/.config/omarchy/hooks/theme-set.d/terminal-preferences" "$DOTFILES_DIR/omarchy-hooks/theme-set"
 bash "$DOTFILES_DIR/omarchy-hooks/theme-set"
+
+# Open zsh in herdr panes, like ghostty's `command = zsh`; the login shell stays
+# bash. Reapplied here because `omarchy refresh herdr` restores Omarchy's config.
+HERDR_CONFIG="$HOME/.config/herdr/config.toml"
+HERDR_SHELL='default_shell = "/usr/bin/zsh"'
+if [[ -f $HERDR_CONFIG ]] && ! grep -qxF "$HERDR_SHELL" "$HERDR_CONFIG"; then
+    python "$SCRIPT_DIR/config-edit.py" backup "$HERDR_CONFIG"
+    sed -i --follow-symlinks '/^default_shell[[:space:]]*=/d' "$HERDR_CONFIG"
+    grep -qx '\[terminal\]' "$HERDR_CONFIG" || printf '\n[terminal]\n' >> "$HERDR_CONFIG"
+    sed -i --follow-symlinks "/^\[terminal\]$/a $HERDR_SHELL" "$HERDR_CONFIG"
+    omarchy restart herdr
+fi
+
 python "$SCRIPT_DIR/config-edit.py" copy "$HOME/.config/omarchy/branding/screensaver.txt" "$DOTFILES_DIR/logo/arch.txt"
 omarchy theme set spectra
 hyprctl reload
