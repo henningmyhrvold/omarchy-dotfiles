@@ -13,7 +13,6 @@ set -euo pipefail
 # package-owned, an Omarchy update reverts it: re-run this script afterwards.
 
 FILE="${OMARCHY_PATH:-/usr/share/omarchy}/shell/plugins/menu/BarWidget.qml"
-BACKUP_DIR="$HOME/.local/state/omarchy-mods/backups"
 
 [[ -f "$FILE" ]] || { echo "Omarchy shell BarWidget.qml not found: $FILE" >&2; exit 1; }
 [[ $(omarchy version) == 4.* ]] || { echo 'Omarchy 4 is required.' >&2; exit 1; }
@@ -28,11 +27,6 @@ if ! grep -q 'text: "\\ue900"' "$FILE" || ! grep -q 'fontFamily: "omarchy"' "$FI
     echo 'Nothing changed; update this script for the new BarWidget.qml.' >&2
     exit 1
 fi
-
-mkdir -p "$BACKUP_DIR"
-BACKUP="$BACKUP_DIR/menu-BarWidget.qml.$(date +%Y%m%d-%H%M%S)"
-cp "$FILE" "$BACKUP"
-echo "Backup saved: $BACKUP"
 
 sudo sed -i \
     -e 's|text: "\\ue900"|text: "\\uf303"|' \

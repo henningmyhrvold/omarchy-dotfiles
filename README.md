@@ -31,7 +31,9 @@ All of them can be run again safely.
 | `hyprland-global.sh` | Keyboard layouts and touchpad only | via `desktop.sh` | no |
 | `lock.sh` | Blurred picture of the desktop on the lock screen | via `desktop.sh` | no |
 
-`config-edit.py` is the helper they use to edit config files; it makes a backup first.
+`config-edit.py` is the helper that adds the `hypr/` settings to Omarchy's own files.
+
+The scripts are written for a fresh Omarchy install and do not make backups.
 
 ## After an Omarchy update
 

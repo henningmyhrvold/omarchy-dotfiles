@@ -31,7 +31,6 @@ fi
 install -m 755 "$DOTFILES_DIR/omarchy-lock/desktop-snapshot.sh" "$stage/"
 
 [[ -d $TARGET ]] || omarchy plugin clone omarchy.lock
-rm -f "$TARGET"/*.backup-*
 if diff -rq --exclude=manifest.json "$stage" "$TARGET" >/dev/null; then
     echo 'Lock screen already up to date.'
 else
@@ -40,5 +39,4 @@ else
     echo 'Lock screen updated.'
 fi
 
-python "$DOTFILES_DIR/scripts/config-edit.py" link \
-    "$HOME/.config/omarchy/hooks/post-update.d/lock-screen" "$DOTFILES_DIR/scripts/omarchy-mods-lock.sh"
+ln -sfnT "$DOTFILES_DIR/scripts/omarchy-mods-lock.sh" "$HOME/.config/omarchy/hooks/post-update.d/lock-screen"

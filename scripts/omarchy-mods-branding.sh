@@ -39,8 +39,6 @@ BRANDING_DIR="$HOME/.config/omarchy/branding"
 ICON_RENDERER="/usr/bin/omarchy-theme-set-splash-icon"
 SPLASH_COLORS_WRITER="/usr/bin/omarchy-theme-set-splash-colors"
 LOGIN_DIR="/var/lib/omarchy/login"
-BACKUP_DIR="$HOME/.local/state/omarchy-mods/backups"
-STAMP=$(date +%Y%m%d-%H%M%S)
 
 echo "==> [1/3] Screensaver / terminal branding (ASCII art)"
 if [[ ! -f "$ASCII_SOURCE" ]]; then
@@ -48,9 +46,7 @@ if [[ ! -f "$ASCII_SOURCE" ]]; then
 elif cmp -s "$ASCII_SOURCE" "$BRANDING_DIR/screensaver.txt"; then
     echo "  ✔ Already the Arch logo"
 else
-    mkdir -p "$BRANDING_DIR" "$BACKUP_DIR"
-    [[ -f "$BRANDING_DIR/screensaver.txt" ]] &&
-        cp "$BRANDING_DIR/screensaver.txt" "$BACKUP_DIR/screensaver.txt.$STAMP"
+    mkdir -p "$BRANDING_DIR"
     cp "$ASCII_SOURCE" "$BRANDING_DIR/screensaver.txt"
     echo "  ✔ Updated $BRANDING_DIR/screensaver.txt"
 fi
@@ -76,9 +72,6 @@ if [[ $hooks == *" omarchy-splash "* ]]; then
         echo "  ✔ Arch logo already installed in the splash"
         echo "    (if boot still shows Omarchy, run: sudo omarchy-update-boot-splash)"
     else
-        mkdir -p "$BACKUP_DIR"
-        cp "$target" "$BACKUP_DIR/Logo.qml.$STAMP"
-        echo "  Backup saved: $BACKUP_DIR/Logo.qml.$STAMP"
         sudo install -m 644 "$SPLASH_SOURCE" "$target"
         echo "  ✔ Splash logo replaced"
         echo "  Rebuilding boot images (takes a minute)..."
@@ -104,9 +97,6 @@ else
     if cmp -s "$ICON_SOURCE" "$ICON_RENDERER"; then
         echo "  ✔ Arch shutdown icon renderer already installed"
     else
-        mkdir -p "$BACKUP_DIR"
-        cp "$ICON_RENDERER" "$BACKUP_DIR/omarchy-theme-set-splash-icon.$STAMP"
-        echo "  Backup saved: $BACKUP_DIR/omarchy-theme-set-splash-icon.$STAMP"
         sudo install -m 755 "$ICON_SOURCE" "$ICON_RENDERER"
         echo "  ✔ Shutdown icon renderer replaced"
     fi

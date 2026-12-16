@@ -63,22 +63,7 @@ done
 
 echo ""
 echo "━━━ Removing Packages ━━━"
-# Only pass packages that are actually installed. pacman -Rns exits non-zero on
-# an unknown target, and `set -e` would abort the rest of the script.
-to_remove=()
-for pkg in "${PACKAGES[@]}"; do
-    if pacman -Qq "$pkg" &>/dev/null; then
-        to_remove+=("$pkg")
-    else
-        echo "  • skipping $pkg (not installed)"
-    fi
-done
-
-if (( ${#to_remove[@]} > 0 )); then
-    sudo pacman -Rns --noconfirm "${to_remove[@]}"
-else
-    echo "  Nothing to remove."
-fi
+omarchy pkg drop "${PACKAGES[@]}"
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

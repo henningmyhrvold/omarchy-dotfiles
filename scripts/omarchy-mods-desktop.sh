@@ -8,13 +8,14 @@ export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
 
 [[ $(omarchy version) == 4.* ]] || { echo 'This setup requires Omarchy 4.' >&2; exit 1; }
 [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || { echo 'Run this in your Omarchy desktop session.' >&2; exit 1; }
-[[ -f "$THEME_DIR/shell.toml" ]] || { echo "Migrated Spectra checkout missing: $THEME_DIR" >&2; exit 1; }
+[[ -f "$THEME_DIR/shell.toml" ]] || { echo "Spectra checkout missing: $THEME_DIR" >&2; exit 1; }
 
-python "$SCRIPT_DIR/config-edit.py" link "$HOME/.config/omarchy/themes/spectra" "$THEME_DIR"
+mkdir -p "$HOME/.config/omarchy/themes"
+ln -sfnT "$(realpath "$THEME_DIR")" "$HOME/.config/omarchy/themes/spectra"
 bash "$SCRIPT_DIR/omarchy-mods-hyprland-global.sh"
-python "$SCRIPT_DIR/config-edit.py" block "$HOME/.config/hypr/looknfeel.lua" "$DOTFILES_DIR/hypr/looknfeel.lua" --marker omarchy-dotfiles-glass
+python "$SCRIPT_DIR/config-edit.py" "$HOME/.config/hypr/looknfeel.lua" "$DOTFILES_DIR/hypr/looknfeel.lua" omarchy-dotfiles-glass
 # Appended to the end of hyprland.lua so it loads after Omarchy's toggles.
-python "$SCRIPT_DIR/config-edit.py" block "$HOME/.config/hypr/hyprland.lua" "$DOTFILES_DIR/hypr/blur.lua" --marker omarchy-dotfiles-blur
+python "$SCRIPT_DIR/config-edit.py" "$HOME/.config/hypr/hyprland.lua" "$DOTFILES_DIR/hypr/blur.lua" omarchy-dotfiles-blur
 hyprctl reload
 errors=$(hyprctl configerrors)
 [[ -z ${errors//[[:space:]]/} ]] || { echo "$errors" >&2; exit 1; }
@@ -24,18 +25,14 @@ errors=$(hyprctl configerrors)
 # restores Omarchy's config.
 HERDR_CONFIG="$HOME/.config/herdr/config.toml"
 HERDR_SHELL='default_shell = "/usr/bin/zsh"'
-if [[ -f $HERDR_CONFIG ]] && ! grep -qxF "$HERDR_SHELL" "$HERDR_CONFIG"; then
-    python "$SCRIPT_DIR/config-edit.py" backup "$HERDR_CONFIG"
-    sed -i --follow-symlinks '/^default_shell[[:space:]]*=/d' "$HERDR_CONFIG"
-    grep -qx '\[terminal\]' "$HERDR_CONFIG" || printf '\n[terminal]\n' >> "$HERDR_CONFIG"
-    sed -i --follow-symlinks "/^\[terminal\]$/a $HERDR_SHELL" "$HERDR_CONFIG"
+if ! grep -qxF "$HERDR_SHELL" "$HERDR_CONFIG"; then
+    sed -i "/^\[terminal\]$/a $HERDR_SHELL" "$HERDR_CONFIG"
     omarchy restart herdr
 fi
 
-python "$SCRIPT_DIR/config-edit.py" copy "$HOME/.config/omarchy/branding/screensaver.txt" "$DOTFILES_DIR/logo/arch.txt"
 omarchy theme set spectra
 hyprctl reload
 errors=$(hyprctl configerrors)
 [[ -z ${errors//[[:space:]]/} ]] || { echo "$errors" >&2; exit 1; }
 bash "$SCRIPT_DIR/omarchy-mods-lock.sh"
-echo 'Spectra desktop applied. Native Quattro notifications and DND are enabled.'
+echo 'Spectra desktop applied.'
