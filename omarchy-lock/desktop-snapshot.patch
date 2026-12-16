@@ -1,0 +1,192 @@
+--- a/LockView.qml
++++ b/LockView.qml
+@@ -19,6 +19,8 @@
+   property int failedAttempts: 0
+   property bool inputEnabled: true
+   property bool loadBackground: true
++  // Blurred picture of the desktop, drawn over the wallpaper when there is one.
++  property string snapshotSource: ""
+   property string passwordText: ""
+   property bool syncingPasswordText: false
+   property bool viewReady: false
+@@ -149,6 +151,16 @@
+       contrast: -0.08
+     }
+ 
++    // Already blurred on disk, and small, so it loads in time for frame one.
++    Image {
++      anchors.fill: parent
++      source: root.loadBackground ? root.snapshotSource : ""
++      fillMode: Image.PreserveAspectCrop
++      asynchronous: false
++      cache: false
++      smooth: true
++    }
++
+     MouseArea {
+       anchors.fill: parent
+       hoverEnabled: true
+--- a/Service.qml
++++ b/Service.qml
+@@ -69,7 +69,117 @@
+     if (typeof publishSessionLocked === "function") publishSessionLocked(currentlyLocked() || strandedLock)
+   }
+   onSessionLockedChanged: syncSessionLocked()
+-  onLockRequestedChanged: syncSessionLocked()
++  onLockRequestedChanged: {
++    syncSessionLocked()
++    if (!lockRequested) dropSnapshot()
++  }
++
++  // Desktop snapshot: a blurred picture of the screen as the user left it. It is
++  // taken just before the screensaver covers the desktop, or when the lock is
++  // requested if the user locks by hand. Without one the wallpaper shows.
++  readonly property string snapshotDir: Quickshell.env("XDG_RUNTIME_DIR") + "/omarchy-lock-desktop"
++  property var snapshotOutputs: []
++  property int snapshotVersion: 0
++  property int snapshotIdleSeconds: 0
++  property bool previewPending: false
++
++  onPreviewVisibleChanged: if (!previewVisible && !lockRequested) dropSnapshot()
++
++  function snapshotUrl(screen) {
++    if (!screen || snapshotOutputs.indexOf(screen.name) === -1) return ""
++    return Util.fileUrl(snapshotDir + "/" + screen.name + ".png") + "?v=" + snapshotVersion
++  }
++
++  function captureSnapshot() {
++    if (snapshotProc.running) return
++    var names = []
++    for (var i = 0; i < Quickshell.screens.length; i++) names.push(Quickshell.screens[i].name)
++    snapshotProc.command = ["bash", String(Qt.resolvedUrl("desktop-snapshot.sh")).replace(/^file:\/\//, "").replace(/\?.*$/, ""), snapshotDir].concat(names)
++    snapshotProc.running = true
++  }
++
++  function dropSnapshot() {
++    snapshotStaleTimer.stop()
++    snapshotOutputs = []
++    if (!snapshotDropProc.running) snapshotDropProc.running = true
++  }
++
++  function readSnapshotIdle(text) {
++    var idle = {}
++    try { idle = JSON.parse(text).idle || {} } catch (error) {}
++    var seconds = [idle.screensaver === undefined ? 150 : Number(idle.screensaver), idle.lock === undefined ? 300 : Number(idle.lock)]
++      .filter(function(value) { return value > 0 })
++    var next = seconds.length ? Math.max(1, Math.min.apply(null, seconds) - 2) : 0
++    if (next === snapshotIdleSeconds) return
++    snapshotIdleSeconds = next
++    snapshotRearmTimer.restart()
++  }
++
++  FileView {
++    path: root.home + "/.config/omarchy/shell.json"
++    watchChanges: true
++    printErrors: false
++    onLoaded: root.readSnapshotIdle(text())
++    onLoadFailed: root.readSnapshotIdle("{}")
++    onFileChanged: reload()
++  }
++
++  Process {
++    id: snapshotProc
++    stdout: StdioCollector { id: snapshotStdout; waitForEnd: true }
++    onExited: {
++      root.snapshotVersion += 1
++      root.snapshotOutputs = String(snapshotStdout.text || "").split("\n").filter(function(name) { return name !== "" })
++      root.logEvent("desktop-snapshot: " + (root.snapshotOutputs.join(" ") || "none"))
++      if (root.previewPending) {
++        root.previewPending = false
++        root.previewVisible = true
++      }
++    }
++  }
++
++  Process {
++    id: snapshotDropProc
++    command: ["rm", "-rf", "--", root.snapshotDir]
++  }
++
++  IdleMonitor {
++    enabled: root.snapshotIdleSeconds > 0 && !root.lockRequested && !snapshotRearmTimer.running
++    timeout: Math.max(1, root.snapshotIdleSeconds)
++    respectInhibitors: true
++    onIsIdleChanged: {
++      if (root.lockRequested) return
++      if (!isIdle) {
++        snapshotStaleTimer.restart()
++      } else if (root.snapshotOutputs.length === 0) {
++        root.captureSnapshot()
++      }
++    }
++  }
++
++  // A changed timeout only takes effect once the monitor has been off.
++  Timer {
++    id: snapshotRearmTimer
++    interval: 150
++  }
++
++  // The user is back, so the picture is out of date. The screensaver starting
++  // can look like activity too: keep the picture for as long as it runs.
++  Timer {
++    id: snapshotStaleTimer
++    interval: 4000
++    repeat: true
++    onTriggered: if (!snapshotScreensaverProc.running) snapshotScreensaverProc.running = true
++  }
++
++  Process {
++    id: snapshotScreensaverProc
++    command: ["pgrep", "-f", "[/]usr/lib/omarchy-screensaver/omarchy-screensaver"]
++    onExited: function(exitCode) {
++      if (exitCode !== 0 && !root.lockRequested && snapshotStaleTimer.running) root.dropSnapshot()
++    }
++  }
++
+   onPublishSessionLockedChanged: syncSessionLocked()
+ 
+   // Decisions read the lock state afresh. A property binding that missed a change
+@@ -232,6 +342,7 @@
+     lockRequested = true
+     armBlankTimer()
+     logEvent("lock-requested")
++    if (snapshotOutputs.length === 0) captureSnapshot()
+     queueSessionLock()
+ 
+     Qt.callLater(function() {
+@@ -547,6 +658,7 @@
+         failedAttempts: root.failedAttempts
+         inputEnabled: root.lockRequested
+         loadBackground: root.locked
++        snapshotSource: root.snapshotUrl(lockSurface.screen)
+         passwordText: root.enteredPassword
+         onPasswordTextEdited: function(password) { root.enteredPassword = password }
+         onSubmitPassword: function(password) { root.submitPassword(password) }
+@@ -586,6 +698,7 @@
+       failedAttempts: 0
+       inputEnabled: false
+       loadBackground: root.previewVisible
++      snapshotSource: root.snapshotUrl(previewWindow.screen)
+       passwordText: ""
+     }
+ 
+@@ -967,6 +1080,7 @@
+   }
+ 
+   Component.onCompleted: {
++    dropSnapshot()
+     knownScreenCount = realScreenCount()
+     refreshBackground()
+     refreshFingerprintStatus()
+@@ -1014,7 +1128,9 @@
+     function preview(): string {
+       root.refreshBackground()
+       root.refreshFingerprintStatus()
+-      root.previewVisible = true
++      // The picture has to be taken before the preview covers the desktop.
++      root.previewPending = true
++      root.captureSnapshot()
+       return "ok"
+     }
+ 
